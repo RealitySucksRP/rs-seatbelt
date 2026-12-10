@@ -1,7 +1,9 @@
 # RS Seatbelt
 
+**Latest packaged release:** [1.1.4](https://github.com/RealitySucksRP/rs-seatbelt/releases/latest/download/rs-seatbelt.zip)
+
 <p align="center">
-  <a href="https://reality-sucks-rp-webstore.tebex.io/package/7758806"><img src="https://raw.githubusercontent.com/RealitySucksRP/rs-seatbelt/main/docs/images/hero.jpg" alt="RS Seatbelt cover preview" width="900"></a>
+  <a href="https://reality-sucks-rp-webstore.tebex.io/package/7758806"><img src="docs/images/rs-release-cover.webp" alt="RS Seatbelt cover preview" width="900"></a>
 </p>
 
 <p align="center">
