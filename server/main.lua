@@ -119,28 +119,28 @@ registerRPC('rs-seatbelt:server:save', function(src, request)
     if not ready or type(request) ~= 'table' then return errorReply('Seatbelt service unavailable.') end
     if request.reset ~= nil and type(request.reset) ~= 'boolean' then return errorReply('Invalid reset request.') end
     if request.scope ~= 'personal' and request.scope ~= 'server' then return errorReply('Invalid save target.') end
-    local global = request.scope == 'server'
-    if global and not admin(src) then return errorReply('Owner permission required.') end
-    if not global and C.personalMode == 'server' then return errorReply('Personal presets are disabled by the owner.') end
+    local isServerScope = request.scope == 'server'
+    if isServerScope and not admin(src) then return errorReply('Owner permission required.') end
+    if not isServerScope and C.personalMode == 'server' then return errorReply('Personal presets are disabled by the owner.') end
     if saving[src] or publishing then return errorReply('Another save is finishing. Please retry.') end
     local now = os.time()
     if lastSave[src] and now - lastSave[src] < C.saveCooldownSeconds then return errorReply('Please wait before saving again.') end
     local candidate = not request.reset and Profile.validate(request.profile) or nil
     if not request.reset and not candidate then return errorReply('Invalid prop, animation, bone or transform.') end
-    if global and request.reset then return errorReply('Publish a preset to replace the server default.') end
-    if not global and candidate and C.personalMode == 'full' and not Profile.allowed(candidate, C) then
+    if isServerScope and request.reset then return errorReply('Publish a preset to replace the server default.') end
+    if not isServerScope and candidate and C.personalMode == 'full' and not Profile.allowed(candidate, C) then
         return errorReply('This prop or animation is restricted by the server owner.')
     end
-    saving[src], publishing = true, global
+    saving[src], publishing = true, isServerScope
     local ok, result = pcall(function()
         local session = loadSession(src)
         if not session then return errorReply('No loaded character.') end
         local id = session.id
-        if global and not admin(src) then return errorReply('Owner permission required.') end
-        if not global and candidate then candidate = Profile.merge(candidate, serverProfile, C.personalMode) end
-        if not Storage.put(global and '__server__' or id, candidate) then return errorReply('Could not write saved preset.') end
+        if isServerScope and not admin(src) then return errorReply('Owner permission required.') end
+        if not isServerScope and candidate then candidate = Profile.merge(candidate, serverProfile, C.personalMode) end
+        if not Storage.put(isServerScope and '__server__' or id, candidate) then return errorReply('Could not write saved preset.') end
         lastSave[src] = now
-        if global then
+        if isServerScope then
             serverProfile = candidate
             for playerId, s in pairs(sessions) do
                 if identity(playerId) == s.id then
@@ -156,7 +156,7 @@ registerRPC('rs-seatbelt:server:save', function(src, request)
         return reply(src, session)
     end)
     saving[src] = nil
-    if global then publishing = false end
+    if isServerScope then publishing = false end
     if not ok then
         print('[rs-seatbelt] Save failed: ' .. tostring(result))
         return errorReply('Storage error. Your previous active preset is unchanged.')
@@ -166,30 +166,30 @@ end)
 
 registerRPC('rs-seatbelt:server:library', function(src, request)
     if not ready or type(request) ~= 'table' then return errorReply('Seatbelt service unavailable.') end
-    local global = request.scope == 'server'
-    if not global and request.scope ~= 'personal' then return errorReply('Invalid library target.') end
-    if global and not admin(src) then return errorReply('Owner permission required.') end
-    if not global and C.personalMode ~= 'full' and not admin(src) then return errorReply('Personal asset libraries are disabled by the owner.') end
+    local isServerScope = request.scope == 'server'
+    if not isServerScope and request.scope ~= 'personal' then return errorReply('Invalid library target.') end
+    if isServerScope and not admin(src) then return errorReply('Owner permission required.') end
+    if not isServerScope and C.personalMode ~= 'full' and not admin(src) then return errorReply('Personal asset libraries are disabled by the owner.') end
     if request.action ~= 'save' and request.action ~= 'remove' then return errorReply('Invalid library action.') end
     local now = os.time()
     if lastLibrarySave[src] and now - lastLibrarySave[src] < C.saveCooldownSeconds then return errorReply('Please wait before editing the library again.') end
     local id = identity(src)
     if not id then return errorReply('No loaded character.') end
-    local storageId = global and '__library__' or 'library:' .. id
+    local storageId = isServerScope and '__library__' or 'library:' .. id
     if librarySaving[storageId] then return errorReply('Another library save is finishing.') end
     librarySaving[storageId] = true
     local ok, result = pcall(function()
         local s = loadSession(src)
         if not s or s.id ~= id then return errorReply('Character changed; reopen the editor.') end
-        local current = global and sharedLibrary or s.library
+        local current = isServerScope and sharedLibrary or s.library
         local clean, message = Library.change(current, request.kind, request.item, request.action == 'remove')
         if not clean then return errorReply(message) end
-        if request.action == 'save' and not global and not admin(src) and
+        if request.action == 'save' and not isServerScope and not admin(src) and
             not Library.allowed(request.kind, request.item, C) then return errorReply('This asset is restricted by the server owner.') end
-        if global and not admin(src) then return errorReply('Owner permission required.') end
+        if isServerScope and not admin(src) then return errorReply('Owner permission required.') end
         if not Storage.put(storageId, clean) then return errorReply('Unable to write saved library.') end
         lastLibrarySave[src] = now
-        if global then
+        if isServerScope then
             sharedLibrary = clean
             TriggerClientEvent('rs-seatbelt:client:libraryChanged', -1, sharedLibrary)
         elseif identity(src) == id then s.library = clean end
